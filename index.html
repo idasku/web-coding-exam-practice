@@ -132,6 +132,44 @@
 		.summary-card strong { color: var(--ink); font-weight: 650; }
 		.summary-card.wide { grid-column: 1 / -1; background: var(--accent-soft); border-color: #edcfd8; }
 		@media (max-width: 560px) { .summary-grid { grid-template-columns: 1fr; } .summary-card.wide { grid-column: auto; } }
+
+		@media (max-width: 600px) {
+	.layout {
+		width: calc(100% - 24px);
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.sidebar,
+	.content {
+		min-width: 0;
+	}
+
+	.topic-list {
+		max-width: 100%;
+		overscroll-behavior-x: contain;
+	}
+
+	.topic-button {
+		white-space: nowrap;
+	}
+
+	.topline {
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.card-scene {
+		height: clamp(290px, 92vw, 360px);
+	}
+
+	.card-text {
+		overflow-wrap: anywhere;
+	}
+
+	.controls {
+		gap: 8px;
+	}
+}
 	</style>
 </head>
 <body>
