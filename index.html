@@ -21,7 +21,7 @@
 		}
 
 		* { box-sizing: border-box; }
-		body { margin: 0; min-width: 320px; background: var(--paper); color: var(--ink); }
+		body { margin: 0; min-width: 0; background: var(--paper); color: var(--ink); }
 		button { font: inherit; }
 		.layout { width: min(1120px, calc(100% - 48px)); min-height: 100vh; margin: 0 auto; display: grid; grid-template-columns: 235px minmax(0, 1fr); gap: 72px; }
 		.sidebar { padding: 38px 0 28px; border-right: 1px solid var(--line); }
@@ -29,7 +29,7 @@
 		.brand-mark { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 11px; background: var(--accent); color: white; font-size: 17px; }
 		.eyebrow { margin: 0 0 14px; color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
 		.topic-list { display: grid; gap: 5px; }
-		.topic-button { display: flex; width: calc(100% - 18px); align-items: center; justify-content: space-between; gap: 10px; padding: 11px 12px; border: 0; border-radius: 9px; background: transparent; color: #64716b; text-align: left; cursor: pointer; transition: background .18s ease, color .18s ease; }
+		.topic-button { display: flex; width: calc(100% - 18px); align-items: center; justify-content: space-between; gap: 10px; padding: 11px 12px; border: 0; border-radius: 9px; background: transparent; color: #705865; text-align: left; cursor: pointer; transition: background .18s ease, color .18s ease; }
 		.topic-button:hover { background: #f5edf0; color: var(--ink); }
 		.topic-button[aria-current="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 680; }
 		.topic-count { color: #9a8790; font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -89,12 +89,33 @@
 		}
 		@media (max-width: 480px) {
 			.layout { width: calc(100% - 28px); }
-			.card-scene { height: 300px; }
+			.brand { font-size: 14px; }
+			.brand-mark { width: 32px; height: 32px; }
+			.topline { align-items: flex-start; margin-bottom: 27px; }
+			.course-label { max-width: 100%; line-height: 1.4; }
+			h1 { font-size: clamp(28px, 10vw, 38px); }
+			.subtitle { font-size: 13px; }
+			.study-meta { margin-top: 26px; }
+			.card-scene { height: clamp(270px, 88vw, 300px); }
+			.card-face { padding: 22px; }
+			.card-text { font-size: clamp(18px, 6vw, 24px); line-height: 1.35; }
+			.card-back .card-text { font-size: clamp(16px, 5.3vw, 21px); }
 			.controls { align-items: stretch; }
 			.control-group { flex: 1; }
 			.control-button { padding: 0 12px; }
 			.control-button.primary { flex: 1; }
 			.control-button .button-label { display: none; }
+		}
+		@media (max-width: 360px) {
+			.layout { width: calc(100% - 20px); }
+			.sidebar { padding-top: 14px; }
+			.topic-list { gap: 5px; }
+			.topic-button { padding: 8px 9px; }
+			.content { padding-top: 22px; }
+			.card-scene { height: 260px; }
+			.card-face { padding: 18px; }
+			.control-button { min-height: 42px; }
+			.summary-card { padding: 17px; }
 		}
 		@media (prefers-reduced-motion: reduce) {
 			*, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
@@ -104,12 +125,12 @@
 		.summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 		.summary-card { padding: 21px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
 		.summary-card h2 { margin: 0 0 10px; font-size: 15px; font-weight: 680; letter-spacing: -.02em; }
-		.summary-card p, .summary-card li { color: #64716b; font-size: 12px; line-height: 1.7; }
+		.summary-card p, .summary-card li { color: #705865; font-size: 12px; line-height: 1.7; }
 		.summary-card p { margin: 0; }
 		.summary-card ul { margin: 0; padding-left: 17px; }
 		.summary-card li + li { margin-top: 5px; }
 		.summary-card strong { color: var(--ink); font-weight: 650; }
-		.summary-card.wide { grid-column: 1 / -1; background: var(--accent-soft); border-color: #dcebe3; }
+		.summary-card.wide { grid-column: 1 / -1; background: var(--accent-soft); border-color: #edcfd8; }
 		@media (max-width: 560px) { .summary-grid { grid-template-columns: 1fr; } .summary-card.wide { grid-column: auto; } }
 	</style>
 </head>
@@ -422,7 +443,7 @@
 
 		function showSparkles() {
 			const symbols = ["✦", "✧", "✳", "✦", "✧", "✷", "✦", "✧", "✳", "✦", "✧", "✷", "✦", "✧", "✳", "✦"];
-			const colors = ["#d9aa55", "#6eaa8e", "#8d9ed1", "#d88b78"];
+			const colors = ["#d9aa55", "#c96f91", "#b94f73", "#e0a0b5"];
 			sparkleLayer.replaceChildren();
 			symbols.forEach((symbol, index) => {
 				const sparkle = document.createElement("span");
