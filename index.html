@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="description" content="A simple, interactive flashcard study guide for the web coding exam.">
+	<title>Web Coding — Exam practice</title>
+	<style>
+		:root {
+			color-scheme: light;
+			--paper: #f7f7f2;
+			--surface: #fff;
+			--ink: #1c2927;
+			--muted: #78827d;
+			--line: #e6e9e3;
+			--accent: #286f5b;
+			--accent-soft: #e8f2ed;
+			--shadow: 0 18px 55px rgb(26 47 39 / 8%);
+			font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		}
+
+		* { box-sizing: border-box; }
+		body { margin: 0; min-width: 320px; background: var(--paper); color: var(--ink); }
+		button { font: inherit; }
+		.layout { width: min(1120px, calc(100% - 48px)); min-height: 100vh; margin: 0 auto; display: grid; grid-template-columns: 235px minmax(0, 1fr); gap: 72px; }
+		.sidebar { padding: 38px 0 28px; border-right: 1px solid var(--line); }
+		.brand { display: flex; align-items: center; gap: 11px; margin-bottom: 56px; color: var(--ink); text-decoration: none; font-size: 15px; font-weight: 720; letter-spacing: -.03em; }
+		.brand-mark { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 11px; background: var(--accent); color: white; font-size: 17px; }
+		.eyebrow { margin: 0 0 14px; color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+		.topic-list { display: grid; gap: 5px; }
+		.topic-button { display: flex; width: calc(100% - 18px); align-items: center; justify-content: space-between; gap: 10px; padding: 11px 12px; border: 0; border-radius: 9px; background: transparent; color: #64716b; text-align: left; cursor: pointer; transition: background .18s ease, color .18s ease; }
+		.topic-button:hover { background: #eef1eb; color: var(--ink); }
+		.topic-button[aria-current="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 680; }
+		.topic-count { color: #8c9690; font-size: 11px; font-variant-numeric: tabular-nums; }
+		.sidebar-note { max-width: 180px; margin: 52px 18px 0 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+		.content { min-width: 0; padding: 53px 0 42px; }
+		.topline { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 45px; }
+		.course-label { color: var(--muted); font-size: 12px; }
+		.course-label strong { color: var(--ink); font-weight: 650; }
+		.kbd-hint { color: #89938e; font-size: 11px; }
+		.intro { margin-bottom: 30px; }
+		.intro .eyebrow { margin-bottom: 11px; color: var(--accent); }
+		h1 { margin: 0; font-size: clamp(32px, 5vw, 46px); font-weight: 650; letter-spacing: -.055em; line-height: 1.08; }
+		.subtitle { max-width: 560px; margin: 13px 0 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
+		.study-meta { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 34px 0 13px; color: var(--muted); font-size: 12px; }
+		.progress-track { height: 3px; overflow: hidden; border-radius: 5px; background: #e4e9e3; }
+		.progress-fill { width: 0; height: 100%; border-radius: inherit; background: var(--accent); transition: width .25s ease; }
+		.card-scene { position: relative; height: 326px; margin-top: 21px; perspective: 1200px; }
+		.flashcard { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 1px solid #e8ebe6; border-radius: 17px; background: transparent; color: inherit; text-align: left; cursor: pointer; box-shadow: var(--shadow); transform-style: preserve-3d; transition: transform .55s cubic-bezier(.2,.7,.2,1); }
+		.flashcard.is-flipped { transform: rotateY(180deg); }
+		.sparkle-layer { position: absolute; z-index: 2; inset: 0; overflow: visible; pointer-events: none; }
+		.sparkle { position: absolute; left: var(--sparkle-x); top: var(--sparkle-y); color: var(--sparkle-color); font-size: var(--sparkle-size); line-height: 1; opacity: 0; animation: sparkle-pop 1800ms ease-out both; }
+		@keyframes sparkle-pop {
+			0% { opacity: 0; transform: translate(-50%, -50%) scale(.25) rotate(0deg); }
+			25% { opacity: 1; }
+			100% { opacity: 0; transform: translate(calc(-50% + var(--sparkle-dx)), calc(-50% + var(--sparkle-dy))) scale(1.15) rotate(100deg); }
+		}
+		.card-face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: clamp(24px, 5vw, 42px); overflow: auto; border-radius: inherit; background: var(--surface); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+		.card-back { transform: rotateY(180deg); background: #f1f7f3; }
+		.face-label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
+		.face-label::before { width: 6px; height: 6px; border-radius: 50%; background: #8caaa0; content: ""; }
+		.card-back .face-label::before { background: var(--accent); }
+		.card-text { max-width: 650px; margin: 22px 0; font-size: clamp(21px, 3.2vw, 30px); font-weight: 560; letter-spacing: -.035em; line-height: 1.42; }
+		.card-back .card-text { font-size: clamp(18px, 2.7vw, 25px); }
+		.flip-hint { color: #929b96; font-size: 12px; }
+		.controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; }
+		.control-group { display: flex; gap: 9px; }
+		.control-button { display: inline-flex; min-height: 43px; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: #52615a; font-size: 12px; font-weight: 650; cursor: pointer; transition: border-color .16s ease, background .16s ease, transform .16s ease; }
+		.control-button:hover { border-color: #b7c8bf; background: #fbfdfb; }
+		.control-button:active { transform: translateY(1px); }
+		.control-button.primary { border-color: var(--accent); background: var(--accent); color: white; }
+		.control-button.primary:hover { background: #215e4d; }
+		.control-button:disabled { opacity: .42; cursor: not-allowed; }
+		button:focus-visible { outline: 3px solid #a9d2c0; outline-offset: 3px; }
+		.footer-note { margin: 32px 0 0; color: #929b96; font-size: 11px; text-align: center; }
+
+		@media (max-width: 760px) {
+			.layout { width: min(100% - 32px, 620px); grid-template-columns: 1fr; gap: 0; }
+			.sidebar { padding: 20px 0 14px; border-right: 0; border-bottom: 1px solid var(--line); }
+			.brand { margin-bottom: 21px; }
+			.sidebar .eyebrow, .sidebar-note { display: none; }
+			.topic-list { display: flex; gap: 7px; overflow-x: auto; padding: 1px 2px 6px; scrollbar-width: thin; }
+			.topic-button { width: auto; flex: 0 0 auto; gap: 9px; padding: 9px 11px; border: 1px solid var(--line); background: var(--surface); font-size: 12px; }
+			.topic-button[aria-current="true"] { border-color: #c8ddd2; }
+			.content { padding-top: 28px; }
+			.topline { margin-bottom: 35px; }
+			.kbd-hint { display: none; }
+		}
+		@media (max-width: 480px) {
+			.layout { width: calc(100% - 28px); }
+			.card-scene { height: 300px; }
+			.controls { align-items: stretch; }
+			.control-group { flex: 1; }
+			.control-button { padding: 0 12px; }
+			.control-button.primary { flex: 1; }
+			.control-button .button-label { display: none; }
+		}
+		@media (prefers-reduced-motion: reduce) {
+			*, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+		}
+		.summary-panel[hidden] { display: none; }
+		.summary-intro { margin: 0 0 20px; color: var(--muted); font-size: 13px; line-height: 1.7; }
+		.summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+		.summary-card { padding: 21px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
+		.summary-card h2 { margin: 0 0 10px; font-size: 15px; font-weight: 680; letter-spacing: -.02em; }
+		.summary-card p, .summary-card li { color: #64716b; font-size: 12px; line-height: 1.7; }
+		.summary-card p { margin: 0; }
+		.summary-card ul { margin: 0; padding-left: 17px; }
+		.summary-card li + li { margin-top: 5px; }
+		.summary-card strong { color: var(--ink); font-weight: 650; }
+		.summary-card.wide { grid-column: 1 / -1; background: var(--accent-soft); border-color: #dcebe3; }
+		@media (max-width: 560px) { .summary-grid { grid-template-columns: 1fr; } .summary-card.wide { grid-column: auto; } }
+	</style>
+</head>
+<body>
+	<div class="layout">
+		<aside class="sidebar" aria-label="Study topics">
+			<a class="brand" href="#" aria-label="Web Coding exam practice home">
+				<span class="brand-mark" aria-hidden="true">w</span>
+				<span>Web Coding</span>
+			</a>
+			<p class="eyebrow">Study topics</p>
+			<nav class="topic-list" id="topic-list" aria-label="Choose a topic or summary"></nav>
+			<p class="sidebar-note">A little practice at a time. Pick a topic and see what you remember.</p>
+		</aside>
+
+		<main class="content">
+			<div class="topline">
+				<div class="course-label"><strong>Exam practice</strong> <span aria-hidden="true">/</span> IDG1292</div>
+				<div class="kbd-hint">Use ← → to move · Space to flip</div>
+			</div>
+			<section class="intro" aria-labelledby="page-title">
+				<p class="eyebrow" id="topic-kicker">Your study guide</p>
+				<h1 id="page-title">Make it stick.</h1>
+				<p class="subtitle" id="topic-description">Choose a topic, read the question, then flip the card to check your answer.</p>
+			</section>
+
+			<section id="flashcard-section" aria-label="Flashcards">
+				<div class="study-meta">
+					<span id="card-position" aria-live="polite">Card 1 of 11</span>
+					<span id="topic-progress">HTML basics</span>
+				</div>
+				<div class="progress-track" role="progressbar" aria-label="Topic progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar">
+					<div class="progress-fill" id="progress-fill"></div>
+				</div>
+				<div class="card-scene">
+					<button class="flashcard" id="flashcard" type="button" aria-pressed="false" aria-label="Question: What is a self-contained unit of discourse in writing dealing with a particular point or idea? Which HTML tag is used?">
+						<span class="card-face card-front" id="card-front">
+							<span class="face-label">Question</span>
+							<span class="card-text" id="question-text"></span>
+							<span class="flip-hint">Click to reveal the answer ↗</span>
+						</span>
+						<span class="card-face card-back" id="card-back" aria-hidden="true">
+							<span class="face-label">Answer</span>
+							<span class="card-text" id="answer-text"></span>
+							<span class="flip-hint">Click to see the question again ↗</span>
+						</span>
+					</button>
+					<span class="sparkle-layer" id="sparkle-layer" aria-hidden="true"></span>
+				</div>
+				<div class="controls">
+					<div class="control-group">
+						<button class="control-button" id="previous-button" type="button" aria-label="Previous card">← <span class="button-label">Previous</span></button>
+						<button class="control-button" id="flip-button" type="button" aria-label="Flip card">Flip card</button>
+					</div>
+					<button class="control-button primary" id="next-button" type="button" aria-label="Next card"><span class="button-label">Next</span> →</button>
+				</div>
+			</section>
+			<section class="summary-panel" id="summary-panel" aria-labelledby="page-title" hidden>
+				<p class="summary-intro">A last-minute refresher of the course ideas that connect the details. Focus on explaining the “why,” not only memorising syntax.</p>
+				<div class="summary-grid">
+					<article class="summary-card">
+						<h2>1. Know the web’s building blocks</h2>
+						<ul>
+							<li><strong>HTML</strong> gives content structure and meaning.</li>
+							<li><strong>CSS</strong> controls presentation and layout.</li>
+							<li><strong>JavaScript</strong> adds behaviour and interaction.</li>
+							<li>The Web uses the Internet; browsers and servers communicate with HTTP, while DNS finds the server for a domain.</li>
+						</ul>
+					</article>
+					<article class="summary-card">
+						<h2>2. Write meaningful HTML</h2>
+						<ul>
+							<li>Use the document structure: doctype, <strong>html</strong>, <strong>head</strong> metadata, and <strong>body</strong> content.</li>
+							<li>Choose semantic elements that describe the content; use <strong>div</strong> only as a generic grouping tool.</li>
+							<li>Keep heading levels logical, use paragraphs and lists for their purpose, and give links meaningful text.</li>
+							<li>Use <strong>alt</strong> text for informative images; decorative images should not add redundant announcements.</li>
+						</ul>
+					</article>
+					<article class="summary-card">
+						<h2>3. Predict CSS before styling</h2>
+						<ul>
+							<li>The cascade resolves competing rules: specificity matters, and later rules win when specificity ties.</li>
+							<li>Every element has a box: content, padding, border and margin. <strong>box-sizing: border-box</strong> includes padding and border in the set size.</li>
+							<li>Check normal flow, display, overflow and margin collapsing before adding positioning hacks.</li>
+							<li>Keep content in HTML and presentation in CSS; avoid using markup just to achieve a visual effect.</li>
+						</ul>
+					</article>
+					<article class="summary-card">
+						<h2>4. Choose the right layout tool</h2>
+						<ul>
+							<li><strong>Flexbox</strong> is for arranging items along one main axis; <strong>Grid</strong> handles rows and columns together.</li>
+							<li>Use normal flow by default. Relative positioning can anchor an absolutely positioned child; fixed stays tied to the viewport, sticky sticks after reaching its threshold.</li>
+							<li>Start with small screens, let content shrink or wrap, and add breakpoints when the layout needs them.</li>
+							<li>Prevent overflow: constrain media to its container and avoid unnecessarily fixed widths.</li>
+						</ul>
+					</article>
+					<article class="summary-card">
+						<h2>5. Make the whole experience accessible</h2>
+						<ul>
+							<li>Accessibility is about removing barriers; inclusive design involves people with varied needs throughout the design process.</li>
+							<li>Aim for <strong>WCAG AA</strong>: ensure keyboard access and visible focus, sufficient contrast, useful text alternatives, and correctly labelled controls.</li>
+							<li>Associate each form control with a label; group related controls with fieldset and legend.</li>
+							<li>Do not rely on colour alone. Test with the keyboard and check that content remains clear when zoomed.</li>
+						</ul>
+					</article>
+					<article class="summary-card">
+						<h2>6. Use media and motion deliberately</h2>
+						<ul>
+							<li>Give images useful alternative text and dimensions; responsive sources help deliver the right image for the device.</li>
+							<li>Use transitions for changes between states, transforms for visual changes, and keyframes for ongoing sequences.</li>
+							<li>Keep files optimised, preserve image space to reduce layout shift, and respect reduced-motion preferences.</li>
+						</ul>
+					</article>
+					<article class="summary-card wide">
+						<h2>Before you call a page finished</h2>
+						<p>Check semantic headings and landmarks, labels and alt text, keyboard navigation, responsive behaviour, contrast, and overflow. Validate the HTML and CSS, then manually try the page at different widths. For SEO, write a unique page title and description, use one clear <strong>h1</strong>, and choose descriptive, hyphenated filenames. Good design also uses contrast, repetition, alignment and proximity to make relationships clear.</p>
+					</article>
+				</div>
+			</section>
+			<p class="footer-note">Questions and answers adapted from your course study guide.</p>
+		</main>
+	</div>
+
+	<script>
+		const topics = [
+			{ name: "HTML basics", description: "Structure, semantics, links and images — the building blocks of every web page." },
+			{ name: "CSS foundations", description: "Selectors, the cascade and the box model — the rules behind how pages look." },
+			{ name: "Type & images", description: "Typography, image formats and responsive media for a clearer, faster web." },
+			{ name: "Layout", description: "Positioning, Flexbox and Grid — ways to arrange content on any screen." },
+			{ name: "Motion", description: "Transitions, transforms and keyframes — add movement with purpose." },
+			{ name: "Forms & access", description: "Forms, inclusive design and accessibility essentials." },
+			{ name: "Web foundations", description: "The Internet, the Web and the standards that connect them." },
+			{ name: "Design & SEO", description: "Design principles, good coding habits and search-friendly pages." }
+		];
+
+		// Topic index, question, answer. All prompts are drawn from the supplied study guide.
+		const cards = [
+			[0, "What is a self-contained unit of discourse in writing dealing with a particular point or idea? Which HTML tag is used?", "A paragraph — <p>."],
+			[0, "What are the two main elements between <html> and </html>?", "<head> and <body>."],
+			[0, "How many section heading levels are there in HTML?", "Six: <h1> to <h6>."],
+			[0, "What is the <br> tag NOT used for?", "Creating paragraphs."],
+			[0, "How many types of list are there?", "Three: ordered, unordered and definition (description) lists."],
+			[0, "In HTML5, which tag is used for acronyms?", "<abbr> (<acronym> is not supported)."],
+			[0, "What is the difference between <strong> and <b>?", "<strong> is semantic (strong importance); <b> is only style. Use CSS for styling."],
+			[0, "Which element groups elements together in a block-level box?", "<div>."],
+			[0, "What are global attributes?", "Attributes that can be used on any HTML element, such as id, class, lang and title."],
+			[0, "What is the alt attribute used for, and where is it important?", "Alternative text for an image; important for accessibility and SEO."],
+			[0, "Which attribute value opens a link in a new window or tab?", "target=\"_blank\"."],
+			[0, "Write the entity for < and for &.", "&lt; and &amp;."],
+			[0, "You are in music/index.html. Write the link to movies/cinema/reviews.html (both folders are in the root).", "../movies/cinema/reviews.html"],
+			[0, "Write the link to a section with id=\"contact\" on the same page.", "<a href=\"#contact\">Contact</a>."],
+			[0, "Which attribute is required on <link> for stylesheets?", "rel=\"stylesheet\" (type=\"text/css\" is not needed in HTML5)."],
+
+			[1, "Which of these is inline by default: <h1>, <li>, <div>, <strong>?", "<strong>."],
+			[1, "CSS treats each element as if it creates its own ___.", "Box."],
+			[1, "What is the difference between width/height and total width/height?", "width/height apply only to the content box. Total dimensions include padding and border (and margin for the space it takes)."],
+			[1, "What is the difference between display: none and visibility: hidden?", "Both hide the element, but visibility: hidden leaves an empty space where the element would have been."],
+			[1, "Which selector selects ALL children directly inside a <div>?", "div > * { }"],
+			[1, "p { color: red; } comes before p { color: green; } in the same file. What colour is the paragraph?", "Green — equal specificity, so the last rule wins."],
+			[1, "Which wins: #menu a { color: red; } or nav ul li a { color: blue; }?", "Red — one ID beats any number of element selectors."],
+			[1, "What does h1 + p select? And h1 ~ p?", "h1 + p selects the first <p> directly after an <h1>. h1 ~ p selects all <p> siblings that come after an <h1>."],
+			[1, "A box has width: 200px; padding: 10px; border: 2px solid; margin: 20px; (content-box). What is its rendered width, border to border?", "224px (200 + 20 + 4). Including the outside margin, it occupies 264px."],
+			[1, "margin: 10px 20px 30px; — what are the four margins?", "Top 10px, right 20px, bottom 30px, left 20px."],
+			[1, "Two stacked paragraphs: the first has margin-bottom: 40px, the second margin-top: 25px. How big is the gap?", "40px — vertical margins collapse to the larger value."],
+
+			[2, "Which CSS at-rule lets you use typefaces not installed on the user's computer?", "@font-face { font-family: …; src: url(…); }"],
+			[2, "Which font family has extra details on the ends of the main strokes?", "Serif."],
+			[2, "Which font family is clearer to read at lower resolutions?", "Sans-serif."],
+			[2, "What is the difference between a pseudo-class and a pseudo-element?", "A pseudo-class selects an element based on its state (:hover); a pseudo-element selects part of an element (::first-letter)."],
+			[2, "How can we center block-level elements using CSS?", "Set a width and use margin-left: auto; margin-right: auto;."],
+			[2, "How do we make width/height include padding and border?", "box-sizing: border-box;"],
+			[2, "Which property and value keep a background image in the same position when the user scrolls?", "background-attachment: fixed;"],
+			[2, "Name the two kinds of image formats by compression and give an example of each.", "Lossless (PNG, GIF) and lossy (JPEG)."],
+			[2, "Which image format is best for photographs?", "JPEG (or modern WebP/AVIF)."],
+			[2, "Why should you keep width and height attributes on <img>?", "So the browser can reserve space before the image loads, avoiding Cumulative Layout Shift (CLS)."],
+			[2, "When should you use <picture> and when srcset + sizes?", "Use <picture> for art direction (controlling the design); use srcset/sizes for performance so the browser picks the best file."],
+
+			[3, "Which form of positioning places the element relative to the browser window?", "Fixed positioning (position: fixed)."],
+			[3, "Which form of positioning places the element relative to its positioned parent container?", "Absolute positioning (position: absolute)."],
+			[3, "When an element is floated, which display value does it get?", "Block-level (display: block) — mostly true; see MDN."],
+			[3, "When using float, which other property are you most likely to need?", "width."],
+			[3, "Which HTML5 element would you use for a sidebar?", "<aside>."],
+			[3, "Which values can flex-direction take?", "row, row-reverse, column, column-reverse."],
+			[3, "How can you center flex items along the cross axis?", "align-items: center;"],
+			[3, "What is the difference between Flexbox and Grid?", "Flexbox is one-dimensional; Grid is two-dimensional."],
+			[3, "Which properties place grid lines?", "grid-template-columns, grid-template-rows (and the shorthand grid-template)."],
+			[3, "Which properties add gaps between grid columns and rows?", "grid-column-gap, grid-row-gap and grid-gap (modern: column-gap, row-gap and gap)."],
+			[3, "How do you attach a grid item by specifying all four borders?", "grid-row-start, grid-row-end, grid-column-start and grid-column-end (or grid-row / grid-column)."],
+			[3, "Write CSS so that a heading stays at the top of the screen while scrolling only after it reaches the top.", "h2 { position: sticky; top: 0; }"],
+			[3, "What does z-index do and what is required for it to work?", "It decides the stacking order of overlapping elements (higher is on top). The element must be positioned (not static) or be a flex/grid item."],
+			[3, "Write a media query for screens at least 768px wide.", "@media screen and (min-width: 768px) { … }"],
+			[3, "Which property aligns flex items on the main axis? Which one aligns wrapped lines?", "justify-content; align-content."],
+			[3, "What does flex: 0 1 350px mean?", "flex-grow 0 (does not grow), flex-shrink 1 (can shrink), flex-basis 350px (starts at 350px)."],
+			[3, "A 600px container has two items with flex-basis: 100px and flex-grow: 1 and 3. How wide are they?", "Free space is 400px, split into 4 shares of 100px: the items become 200px and 400px wide."],
+			[3, "Write grid-template-columns for 4 equal columns.", "grid-template-columns: repeat(4, 1fr);"],
+			[3, "An item should span from column line 1 to column line 3. Write it in two ways.", "grid-column: 1 / 3; or grid-column: 1 / span 2;"],
+			[3, "In grid-template-areas, what does a . mean?", "An empty cell."],
+
+			[4, "Making style changes fade smoothly from one to another is called…?", "A CSS transition."],
+			[4, "Rotating, relocating, resizing and skewing elements in 2D/3D is called…?", "A CSS transform."],
+			[4, "How can we animate an element without a trigger?", "With a keyframe animation (@keyframes + animation-* properties)."],
+			[4, "Write a transition so a button's background changes over 0.3s with ease-in-out when hovered.", "button { transition: background-color 0.3s ease-in-out; } button:hover { background-color: navy; }"],
+			[4, "What is transform-origin used for?", "Setting the point around which the element is rotated or scaled (e.g. center top)."],
+
+			[5, "What is the difference between GET and POST?", "GET puts data in the URL (short, non-sensitive data, searches); POST sends it in the request body (passwords, files, larger data)."],
+			[5, "How do radio buttons become one group where only one can be selected?", "They share the same name attribute."],
+			[5, "How do you connect a <label> to an <input>?", "Wrap the input in the label, or use for on the label matching the input's id."],
+			[5, "Which elements group form controls and give the group a caption?", "<fieldset> and <legend>."],
+			[5, "What is the difference between universal design and inclusive design?", "Universal design: one size fits all. Inclusive design: a process engaging with diverse people — one size fits one."],
+			[5, "Name the three WCAG conformance levels. Which should you aim for?", "A, AA and AAA — aim for AA."],
+
+			[6, "Who invented the Web, where and when?", "Tim Berners-Lee, at CERN, in 1989."],
+			[6, "What does DNS do?", "Translates domain names (e.g. ntnu.no) into IP addresses."],
+			[6, "Which protocol is used to transfer web pages between browser and server?", "HTTP (Hypertext Transfer Protocol)."],
+			[6, "What did W3C and WHATWG agree on in May 2019?", "To work together on one single version of the HTML and DOM specifications (a Living Standard)."],
+
+			[7, "What do the letters in C.R.A.P. stand for?", "Contrast, Repetition, Alignment, Proximity."],
+			[7, "Give three SEO rules from the course.", "Use a unique <title> and meta description per page; have only one <h1> per page; use semantic file names with hyphens."]
+		];
+
+		const topicList = document.querySelector("#topic-list");
+		const flashcard = document.querySelector("#flashcard");
+		const questionText = document.querySelector("#question-text");
+		const answerText = document.querySelector("#answer-text");
+		const cardFront = document.querySelector("#card-front");
+		const cardBack = document.querySelector("#card-back");
+		const positionLabel = document.querySelector("#card-position");
+		const topicProgress = document.querySelector("#topic-progress");
+		const progressBar = document.querySelector("#progress-bar");
+		const progressFill = document.querySelector("#progress-fill");
+		const flashcardSection = document.querySelector("#flashcard-section");
+		const summaryPanel = document.querySelector("#summary-panel");
+		const sparkleLayer = document.querySelector("#sparkle-layer");
+		const summaryTopic = topics.length;
+		let activeTopic = 0;
+		let activeIndex = 0;
+		let isFlipped = false;
+
+		function cardsForTopic(topicIndex) {
+			return cards.filter((card) => card[0] === topicIndex);
+		}
+
+		function renderTopics() {
+			topicList.replaceChildren();
+			topics.forEach((topic, index) => {
+				const button = document.createElement("button");
+				button.className = "topic-button";
+				button.type = "button";
+				button.setAttribute("aria-current", String(index === activeTopic));
+				button.innerHTML = `<span>${topic.name}</span><span class="topic-count">${cardsForTopic(index).length}</span>`;
+				button.addEventListener("click", () => {
+					activeTopic = index;
+					activeIndex = 0;
+					isFlipped = false;
+					renderTopics();
+					renderCard();
+				});
+				topicList.append(button);
+			});
+			const summaryButton = document.createElement("button");
+			summaryButton.className = "topic-button";
+			summaryButton.type = "button";
+			summaryButton.setAttribute("aria-current", String(activeTopic === summaryTopic));
+			summaryButton.innerHTML = "<span>Quick summary</span><span class=\"topic-count\">Guide</span>";
+			summaryButton.addEventListener("click", () => {
+				activeTopic = summaryTopic;
+				renderTopics();
+				renderCard();
+			});
+			topicList.append(summaryButton);
+		}
+
+		function renderCard() {
+			if (activeTopic === summaryTopic) {
+				flashcardSection.hidden = true;
+				summaryPanel.hidden = false;
+				document.querySelector("#topic-kicker").textContent = "The big picture";
+				document.querySelector("#page-title").textContent = "The essentials";
+				document.querySelector("#topic-description").textContent = "A high-yield recap of the principles behind the details.";
+				return;
+			}
+			flashcardSection.hidden = false;
+			summaryPanel.hidden = true;
+			const currentCards = cardsForTopic(activeTopic);
+			const [topicIndex, question, answer] = currentCards[activeIndex];
+			questionText.textContent = question;
+			answerText.textContent = answer;
+			document.querySelector("#topic-kicker").textContent = topics[topicIndex].name;
+			document.querySelector("#page-title").textContent = topics[topicIndex].name;
+			document.querySelector("#topic-description").textContent = topics[topicIndex].description;
+			positionLabel.textContent = `Card ${activeIndex + 1} of ${currentCards.length}`;
+			topicProgress.textContent = topics[activeTopic].name;
+			const progress = Math.round(((activeIndex + 1) / currentCards.length) * 100);
+			progressBar.setAttribute("aria-valuenow", String(progress));
+			progressFill.style.width = `${progress}%`;
+			document.querySelector("#previous-button").disabled = activeIndex === 0;
+			document.querySelector("#next-button").disabled = activeIndex === currentCards.length - 1;
+			flashcard.setAttribute("aria-label", `${isFlipped ? "Answer" : "Question"}: ${isFlipped ? answer : question}. Activate to ${isFlipped ? "see the question" : "reveal the answer"}.`);
+			flashcard.setAttribute("aria-pressed", String(isFlipped));
+			flashcard.classList.toggle("is-flipped", isFlipped);
+			cardFront.setAttribute("aria-hidden", String(isFlipped));
+			cardBack.setAttribute("aria-hidden", String(!isFlipped));
+		}
+
+		function flipCard() {
+			isFlipped = !isFlipped;
+			showSparkles();
+			renderCard();
+		}
+
+		function showSparkles() {
+			const symbols = ["✦", "✧", "✳", "✦", "✧", "✷", "✦", "✧", "✳", "✦", "✧", "✷", "✦", "✧", "✳", "✦"];
+			const colors = ["#d9aa55", "#6eaa8e", "#8d9ed1", "#d88b78"];
+			sparkleLayer.replaceChildren();
+			symbols.forEach((symbol, index) => {
+				const sparkle = document.createElement("span");
+				sparkle.className = "sparkle";
+				sparkle.textContent = symbol;
+				sparkle.style.setProperty("--sparkle-x", `${12 + Math.random() * 76}%`);
+				sparkle.style.setProperty("--sparkle-y", `${12 + Math.random() * 76}%`);
+				sparkle.style.setProperty("--sparkle-dx", `${(Math.random() - 0.5) * 55}px`);
+				sparkle.style.setProperty("--sparkle-dy", `${(Math.random() - 0.5) * 55}px`);
+				sparkle.style.setProperty("--sparkle-size", `${14 + Math.random() * 12}px`);
+				sparkle.style.setProperty("--sparkle-color", colors[index % colors.length]);
+				sparkle.style.animationDelay = `${Math.random() * 100}ms`;
+				sparkle.addEventListener("animationend", () => sparkle.remove(), { once: true });
+				sparkleLayer.append(sparkle);
+			});
+		}
+
+		function moveCard(direction) {
+			const lastIndex = cardsForTopic(activeTopic).length - 1;
+			activeIndex = Math.max(0, Math.min(lastIndex, activeIndex + direction));
+			isFlipped = false;
+			renderCard();
+		}
+
+		flashcard.addEventListener("click", flipCard);
+		document.querySelector("#flip-button").addEventListener("click", flipCard);
+		document.querySelector("#previous-button").addEventListener("click", () => moveCard(-1));
+		document.querySelector("#next-button").addEventListener("click", () => moveCard(1));
+		document.addEventListener("keydown", (event) => {
+			if (event.altKey || event.ctrlKey || event.metaKey) return;
+			if (activeTopic === summaryTopic) return;
+			if (event.key === "ArrowLeft") moveCard(-1);
+			if (event.key === "ArrowRight") moveCard(1);
+			if (event.code === "Space" && event.target === document.body) {
+				event.preventDefault();
+				flipCard();
+			}
+		});
+
+		renderTopics();
+		renderCard();
+	</script>
+</body>
+</html>
